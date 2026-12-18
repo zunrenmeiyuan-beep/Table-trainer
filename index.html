@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b27"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<title>TABLE TRAINER</title>
+<style>
+:root{--bg:#f4f1e9;--ink:#1c2925;--green:#244c40;--gold:#c69b53;--card:#fffefa;--muted:#69746e;--red:#b44b42}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
+header{background:var(--green);color:white;padding:18px 18px 16px;position:sticky;top:0;z-index:5}header b{letter-spacing:.14em;font-size:17px}header small{display:block;opacity:.8;margin-top:4px}
+main{max-width:760px;margin:auto;padding:16px 14px 90px}.panel{background:var(--card);border-radius:16px;padding:17px;margin:12px 0;box-shadow:0 3px 14px #182b2410}
+h1{font-size:23px;margin:8px 0}h2{font-size:18px;margin:0 0 12px}p{line-height:1.65}.muted{color:var(--muted);font-size:13px}
+button,.btn{border:0;border-radius:12px;padding:14px 16px;background:var(--green);color:white;font-size:15px;font-weight:650;cursor:pointer;min-height:48px}
+button.secondary{background:#e8ece7;color:var(--ink)}button.gold{background:var(--gold);color:#1f271f}button.danger{background:#f5e4e1;color:#8b3029}
+button:disabled{opacity:.45}.stack{display:grid;gap:10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+input,select{font:inherit;padding:12px;border:1px solid #cbd2cb;border-radius:10px;width:100%;background:white;color:var(--ink)}label{font-weight:650;font-size:14px;display:block;margin:10px 0 6px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fffefa;border-top:1px solid #ddd;display:flex;justify-content:center;gap:4px;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{flex:1;max-width:180px;background:transparent;color:var(--muted);padding:10px 4px;font-size:12px;min-height:44px}nav button.active{color:var(--green);background:#e8eee9}
+.view{display:none}.view.active{display:block}.diagram{width:100%;height:auto;display:block;border-radius:12px;background:#eee;touch-action:manipulation}
+.canvaswrap{position:relative}.pin{position:absolute;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;width:38px;height:38px;background:var(--green);color:white;display:grid;place-items:center;font-size:12px;box-shadow:0 2px 8px #0004;padding:0}.pin.target{background:#f0b849;color:#18231f;outline:3px solid #f0b84966}.pin.selected{outline:3px solid #3b83d4}
+.answers{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.answers button{font-size:20px}.status{font-weight:700;margin-top:12px}.hidden{display:none!important}.listrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #eee}.listrow:last-child{border:0}
+#sourceImg{max-width:100%;border-radius:10px;display:block}progress{width:100%;height:12px;accent-color:var(--green)}
+footer{font-size:12px;color:var(--muted);text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<header><b>TABLE TRAINER</b><small>ホールの卓番を、確実に覚える。</small></header>
+<main>
+<section id="home" class="view active">
+<div class="panel"><p class="muted">YOUR TRAINING SPACE</p><h1>卓番トレーニング</h1><p>ホール図を登録して、実際の配置で覚えよう。</p>
+<div class="stack"><button onclick="show('register')">＋ 新規卓番読み取り</button><button class="secondary" onclick="startSetup()">スタート画面</button><button class="secondary" onclick="show('weak')">苦手チェック</button></div></div>
+<div class="panel"><h2>学習状況</h2><div class="two"><div><div class="muted">回答数</div><h1 id="totalStat">0</h1></div><div><div class="muted">正答率</div><h1 id="rateStat">—</h1></div></div><p class="muted" id="diagramStat">ホール図はまだ登録されていません。</p></div>
+</section>
+<section id="register" class="view">
+<div class="panel"><h2>ホール図を登録</h2><p class="muted">画像を選ぶと、無料のOCR（文字認識）で卓番候補を読み取ります。認識結果は必ず確認・修正してください。画像は端末内で処理します。</p>
+<label>ホール図の写真</label><input id="file" type="file" accept="image/*" capture="environment">
+<div id="ocrArea" class="hidden"><p id="ocrStatus" class="muted">準備中…</p><progress id="ocrProgress" max="100" value="0"></progress><img id="sourceImg"><div class="two" style="margin-top:12px"><button onclick="runOCR()">OCRを実行・再実行</button><button class="secondary" onclick="manualMode()">手動で卓番を追加</button></div></div></div>
+<div class="panel"><h2>認識した卓番を確認</h2><p class="muted">番号や位置を修正できます。図をタップすると、その位置に卓番を追加できます。柱・壁などは卓番として登録しないでください。</p>
+<div class="canvaswrap" id="editWrap"><canvas id="editCanvas" class="diagram"></canvas><div id="editPins"></div></div>
+<div id="tableList"></div>
+<div class="two"><button class="secondary" onclick="addTable()">＋ 卓番追加</button><button class="secondary" onclick="clearTables()">全削除</button></div>
+<label>ホール名</label><input id="hallName" placeholder="例：メインダイニング">
+<button class="gold" style="width:100%;margin-top:14px" onclick="saveDiagram()">この図を保存して確認完了</button>
+</div></section>
+<section id="setup" class="view"><div class="panel"><h2>トレーニング設定</h2><p class="muted" id="setupHall">登録済みホール図</p><label>レベル</label><select id="level"><option value="1">初級：光った卓番を4択で回答</option><option value="2">中級：光った卓番の番号を入力</option><option value="3">上級：番号を見て図の位置をタップ</option></select><label>問題数</label><select id="count"><option>5</option><option>10</option><option>20</option><option>30</option></select><button style="width:100%;margin-top:14px" onclick="beginQuiz(false)">トレーニング開始</button></div></section>
+<section id="quiz" class="view"><div class="panel"><div class="muted" id="qProgress">問題 1 / 5</div><h2 id="question">この場所は何番テーブル？</h2><div class="canvaswrap"><canvas id="quizCanvas" class="diagram"></canvas><div id="quizPins"></div></div><div id="answerArea" style="margin-top:14px"></div><div class="status" id="feedback"></div><button id="nextBtn" class="gold hidden" style="width:100%;margin-top:14px" onclick="nextQuestion()">次の問題</button></div></section>
+<section id="result" class="view"><div class="panel"><h2>トレーニング結果</h2><h1 id="resultScore">—</h1><p id="resultMessage"></p><button onclick="startSetup()" style="width:100%">もう一度挑戦</button><button class="secondary" onclick="show('home')" style="width:100%;margin-top:9px">ホームに戻る</button></div></section>
+<section id="weak" class="view"><div class="panel"><h2>苦手チェック</h2><p class="muted">間違いが多い卓番から優先して復習できます。</p><div id="weakList"></div><button style="width:100%;margin-top:14px" onclick="beginQuiz(true)">苦手な卓番を復習</button></div></section>
+</main>
+<nav><button id="navhome" class="active" onclick="show('home')">ホーム</button><button id="navregister" onclick="show('register')">図を登録</button><button id="navweak" onclick="show('weak')">苦手チェック</button></nav>
+<footer>TABLE TRAINER · 端末内保存 / 無料OCR</footer>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let img=new Image(),imgReady=false,tables=[],history=JSON.parse(localStorage.getItem('tt_history')||'[]'),diagram=JSON.parse(localStorage.getItem('tt_diagram')||'null'),quiz=[],qi=0,correct=0,level=1,weakOnly=false,answered=false,selectedPin=null;
+function show(id){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));let n={home:'navhome',register:'navregister',weak:'navweak'}[id];if(n)$(n).classList.add('active');if(id==='home')stats();if(id==='weak')renderWeak();if(id==='register')renderEditor();if(id==='setup')$('setupHall').textContent=diagram?.name||'ホール図';}
+function stats(){ $('totalStat').textContent=history.length;let r=history.length?Math.round(history.filter(x=>x.ok).length/history.length*100):null;$('rateStat').textContent=r===null?'—':r+'%';$('diagramStat').textContent=diagram?`${diagram.name||'ホール図'}：卓番 ${diagram.tables.length} 件 登録済み`:'ホール図はまだ登録されていません。';}
+$('file').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let url=URL.createObjectURL(f);img.onload=()=>{imgReady=true;$('ocrArea').classList.remove('hidden');drawCanvas($('editCanvas'));$('ocrStatus').textContent='画像を読み込みました。OCRを実行してください。';tables=[];renderEditor()};img.src=url;});
+function drawCanvas(c){let im=imgReady?img:null;if(!im)return;let max=1000,s=Math.min(1,max/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height)}
+async function runOCR(){if(!imgReady)return alert('先に画像を選択してください');if(!window.Tesseract)return alert('OCRライブラリを読み込めません。インターネット接続を確認してください。');$('ocrStatus').textContent='文字を認識中…';try{let worker=await Tesseract.createWorker('eng');let c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);let {data}=await worker.recognize(c);await worker.terminate();let words=data.words||[],found=[];for(let w of words){let v=(w.text||'').trim();if(/^\d{1,3}$/.test(v)&&Number(v)>0&&Number(v)<1000){found.push({id:crypto.randomUUID(),num:v,x:((w.bbox.x0+w.bbox.x1)/2)/img.width,y:((w.bbox.y0+w.bbox.y1)/2)/img.height})}}tables=found;$('ocrStatus').textContent=`OCR候補 ${found.length} 件。卓番以外の数字が混ざる場合は削除し、読み漏れは追加してください。`;renderEditor()}catch(e){$('ocrStatus').textContent='OCRに失敗しました。手動で追加できます。';console.error(e)}}
+function manualMode(){if(!imgReady){alert('先に画像を選んでください');return}tables=[];renderEditor();$('ocrStatus').textContent='手動追加モードです。図の位置をタップして卓番を追加してください。'}
+function renderEditor(){if(imgReady)drawCanvas($('editCanvas'));let wrap=$('editWrap'),pins=$('editPins');pins.innerHTML='';if(!imgReady){$('editCanvas').width=600;$('editCanvas').height=250;$('editCanvas').getContext('2d').fillText('画像を選択するとここに表示されます',20,30);return}wrap.style.aspectRatio=img.width+'/'+img.height;wrap.style.width='100%';wrap.style.position='relative';tables.forEach((t,i)=>{let b=document.createElement('button');b.className='pin';b.textContent=t.num;b.style.left=(t.x*100)+'%';b.style.top=(t.y*100)+'%';b.onclick=()=>editTable(i);pins.appendChild(b)});$('tableList').innerHTML=tables.map((t,i)=>`<div class="listrow"><b>${esc(t.num)}番</b><span class="muted">位置 ${(t.x*100).toFixed(0)}%, ${(t.y*100).toFixed(0)}%</span><button class="secondary" onclick="editTable(${i})">修正</button></div>`).join('')}
+$('editWrap').addEventListener('click',e=>{if(!imgReady||e.target.classList.contains('pin'))return;let r=$('editWrap').getBoundingClientRect();let x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;let num=prompt('追加する卓番を入力');if(num&&/^\d+$/.test(num)){tables.push({id:crypto.randomUUID(),num,x,y});renderEditor()}});
+function editTable(i){let t=tables[i],v=prompt('卓番を入力（削除する場合は空欄）',t.num);if(v===null)return;if(!v.trim()){tables.splice(i,1)}else if(/^\d+$/.test(v.trim()))t.num=v.trim();renderEditor()}
+function addTable(){if(!imgReady)return alert('先に画像を選んでください');let num=prompt('追加する卓番');if(!num||!/^\d+$/.test(num))return;let x=prompt('横位置 0〜100（左から）','50'),y=prompt('縦位置 0〜100（上から）','50');if(x===null||y===null)return;tables.push({id:crypto.randomUUID(),num,x:Math.min(100,Math.max(0,+x))/100,y:Math.min(100,Math.max(0,+y))/100});renderEditor()}
+function clearTables(){if(confirm('卓番候補をすべて削除しますか？')){tables=[];renderEditor()}}
+function saveDiagram(){if(!imgReady||!tables.length)return alert('画像と卓番を登録してください');let c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);let image=c.toDataURL('image/jpeg',.82);diagram={name:$('hallName').value||'マイホール',image,tables:tables.map(t=>({...t}))};try{localStorage.setItem('tt_diagram',JSON.stringify(diagram));show('home')}catch(e){alert('画像サイズが大きく保存できません。小さめの画像で再登録してください。')}}
+function startSetup(){if(!diagram)return show('register');show('setup')}
+function beginQuiz(weak){if(!diagram||!diagram.tables.length)return alert('先にホール図を登録してください');weakOnly=weak;level=+$('level').value;let list=[...diagram.tables];if(weak){let counts=mistakes();list=list.filter(t=>(counts[t.num]||0)>0).sort((a,b)=>(counts[b.num]||0)-(counts[a.num]||0));if(!list.length)return alert('苦手な卓番はまだありません。まず通常トレーニングをしましょう。')}list.sort(()=>Math.random()-.5);let n=weak?Math.min(10,list.length):+$('count').value;quiz=Array.from({length:n},(_,i)=>list[i%list.length]);qi=0;correct=0;show('quiz');renderQuestion()}
+function renderQuestion(){answered=false;$('feedback').textContent='';$('nextBtn').classList.add('hidden');$('qProgress').textContent=`問題 ${qi+1} / ${quiz.length}`;let t=quiz[qi];let c=$('quizCanvas'),im=new Image();im.onload=()=>{c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);renderQuizPins()};im.src=diagram.image;$('question').textContent=level===3?`「${t.num}番テーブル」はどこ？`:'この場所は何番テーブル？';$('answerArea').innerHTML='';if(level===1){let opts=[t.num];while(opts.length<4){let v=diagram.tables[Math.floor(Math.random()*diagram.tables.length)].num;if(!opts.includes(v))opts.push(v)}while(opts.length<4)opts.push(String(Math.floor(Math.random()*80)+1));opts.sort(()=>Math.random()-.5);let a=document.createElement('div');a.className='answers';opts.forEach(v=>{let b=document.createElement('button');b.className='secondary';b.textContent=v;b.onclick=()=>answer(v===t.num,v);a.appendChild(b)});$('answerArea').appendChild(a)}else if(level===2){let inp=document.createElement('input');inp.id='typed';inp.inputMode='numeric';inp.placeholder='卓番を入力';let b=document.createElement('button');b.textContent='回答する';b.style.width='100%';b.style.marginTop='9px';b.onclick=()=>answer(inp.value.trim()===t.num,inp.value);$('answerArea').append(inp,b)}else{$('answerArea').innerHTML='<p class="muted">図の上にある卓番ピンをタップしてください。</p>'}}
+function renderQuizPins(){let pins=$('quizPins');pins.innerHTML='';let target=quiz[qi];diagram.tables.forEach(t=>{let b=document.createElement('button');b.className='pin'+(level!==3&&t.id===target.id?' target':'');b.textContent=level===3?'•':(level!==3&&t.id===target.id?'？':'');b.style.left=(t.x*100)+'%';b.style.top=(t.y*100)+'%';b.onclick=()=>{if(level===3&&!answered)answer(t.id===target.id,t.num)};pins.appendChild(b)})}
+function answer(ok,given){if(answered)return;answered=true;let t=quiz[qi];if(ok)correct++;history.push({num:t.num,ok,time:Date.now()});localStorage.setItem('tt_history',JSON.stringify(history));$('feedback').textContent=ok?'正解！':'不正解。正解は '+t.num+' 番';$('feedback').style.color=ok?'#27704b':'var(--red)';$('nextBtn').classList.remove('hidden');$('answerArea').querySelectorAll('button,input').forEach(x=>x.disabled=true)}
+function nextQuestion(){qi++;if(qi>=quiz.length){let rate=Math.round(correct/quiz.length*100);$('resultScore').textContent=`${correct} / ${quiz.length}　${rate}%`;$('resultMessage').textContent=rate>=90?'合格！90%以上達成！':'今回は90%未満。苦手チェックで復習しよう。';show('result');return}renderQuestion()}
+function mistakes(){let m={};history.filter(x=>!x.ok).forEach(x=>m[x.num]=(m[x.num]||0)+1);return m}
+function renderWeak(){let m=mistakes(),entries=Object.entries(m).sort((a,b)=>b[1]-a[1]);$('weakList').innerHTML=entries.length?entries.map(([n,c])=>`<div class="listrow"><b>${esc(n)}番テーブル</b><span class="muted">間違い ${c} 回</span></div>`).join(''):'<p class="muted">まだ間違いの記録はありません。練習するとここに表示されます。</p>'}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+stats();
+</script></body></html>
